@@ -99,7 +99,68 @@ botonAnyadirFormulario.addEventListener("click", nuevoGastoWebFormulario);
 function CancelarFormularioHandle() {
   this.handleEvent = function() {
       this.formulario.remove();
-      this.botonAnyadir.disabled = false;
+      if (this.botonAnyadir) {
+        this.botonAnyadir.disabled = false;
+      }
+    
+      if (this.botonEditar) {
+        this.botonEditar.disabled = false;
+      }
+  };
+}
+
+function EditarHandleFormulario() {
+  this.handleEvent = function(event) {
+
+    let plantillaFormulario = document.getElementById("formulario-template").content.cloneNode(true);
+    let formulario = plantillaFormulario.querySelector("form");
+
+    formulario.elements.descripcion.value = this.gasto.descripcion;
+    formulario.elements.valor.value = this.gasto.valor;
+    formulario.elements.fecha.value = new Date(this.gasto.fecha).toISOString().substring(0, 10);
+    formulario.elements.etiquetas.value = this.gasto.etiquetas.join(",");
+
+    let manejadorGuardar = new GuardarGastoFormularioHandle();
+    manejadorGuardar.gasto = this.gasto;
+    manejadorGuardar.formulario = formulario;
+
+    formulario.addEventListener("submit", manejadorGuardar);
+
+    let botonCancelar = formulario.querySelector("button.cancelar");
+
+    let manejadorCancelar = new CancelarFormularioHandle();
+    manejadorCancelar.formulario = formulario;
+    manejadorCancelar.botonEditar = event.currentTarget;
+
+    botonCancelar.addEventListener("click", manejadorCancelar);
+    event.currentTarget.disabled = true;
+    event.currentTarget.closest(".gasto").append(plantillaFormulario);
+  };
+}
+
+
+function GuardarGastoFormularioHandle() {
+  this.handleEvent = function(event) {
+
+    event.preventDefault();
+
+    let valor = Number(event.currentTarget.elements.valor.value);
+    let descripcion = event.currentTarget.elements.descripcion.value;
+    let fecha = event.currentTarget.elements.fecha.value;
+    let etiquetas = event.currentTarget.elements.etiquetas.value;
+
+    let etiquetasArray = etiquetas.split(",");
+
+    this.gasto.actualizarDescripcion(descripcion);
+    this.gasto.actualizarValor(valor);
+    this.gasto.actualizarFecha(fecha);
+
+    this.gasto.borrarEtiquetas(...this.gasto.etiquetas);
+    this.gasto.anyadirEtiquetas(...etiquetasArray);
+
+    this.formulario.remove();
+
+    repintar();
   };
 }
 
@@ -193,12 +254,23 @@ function mostrarGastoWeb(idElemento, gasto) {
 
   botonBorrar.addEventListener("click", manejadorBorrar);
 
+  let botonEditarFormulario = document.createElement("button");
+  botonEditarFormulario.type = "button";
+  botonEditarFormulario.className = "gasto-editar-formulario";
+  botonEditarFormulario.textContent = "Editar (formulario)";
+
+  let manejadorEditarFormulario = new EditarHandleFormulario();
+  manejadorEditarFormulario.gasto = gasto;
+
+  botonEditarFormulario.addEventListener("click", manejadorEditarFormulario);
+
   divGasto.append(descripcion);
   divGasto.append(fecha);
   divGasto.append(valor);
   divGasto.append(etiquetas);
   divGasto.append(botonEditar);
   divGasto.append(botonBorrar);
+  divGasto.append(botonEditarFormulario);
 
   elemento.append(divGasto);
 }
